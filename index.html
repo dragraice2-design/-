@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#060a16">
+<meta name="description" content="Интерактивный 3D-симулятор спирального перехода на электрическом двигателе: задайте орбиты, массу и тягу и посмотрите подъём аппарата.">
+<meta property="og:title" content="Спиральный переход — 3D-симулятор">
+<meta property="og:description" content="Электрореактивная тяга поднимает аппарат на целевую орбиту. Работает на компьютере и телефоне.">
+<meta property="og:type" content="website">
+<title>Спиральный переход — симулятор</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060a16'/%3E%3Cpath d='M32 32m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M32 32c0-6 8-6 8 0s-12 8-12 0 16-12 16 0-20 16-20 0' fill='none' stroke='%235fd3ff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="spiral-transfer-app" class="app">
+
+  <!-- ===== Экран 1: ввод данных ===== -->
+  <section id="screenInput" aria-labelledby="inputTitle">
+    <header class="page-head">
+      <h1 id="inputTitle">Спиральный переход</h1>
+      <p class="lead">Электрический двигатель создаёт малую постоянную тягу и медленно раскручивает орбиту по спирали. Задайте параметры миссии — затем откроется 3D-полёт с результатом.</p>
+    </header>
+
+    <div class="input-grid">
+      <div class="preview">
+        <div class="stage" aria-label="Предпросмотр: Земля, начальная и целевая орбиты">
+          <canvas id="previewCanvas" role="img" aria-label="3D-предпросмотр орбит. Можно вращать, проводя пальцем или мышью."></canvas>
+        </div>
+        <div class="chips" aria-live="polite">
+          <span class="chip ion">Старт: <b id="chipStart">300 км</b></span>
+          <span class="chip amber">Цель: <b id="chipTarget">800 км</b></span>
+          <span class="chip">Подъём: <b id="chipDelta">+500 км</b></span>
+        </div>
+      </div>
+
+      <form id="missionForm" class="panel" novalidate>
+        <div class="panel-top">
+          <h2>Параметры миссии</h2>
+          <button class="btn quiet small" id="defaultButton" type="button">Сбросить</button>
+        </div>
+
+        <fieldset>
+          <legend>Орбиты</legend>
+          <div class="fields">
+            <label class="field">Начальная высота, км
+              <input id="initialAltitude" type="number" min="160" max="2000" step="any" value="300" required inputmode="decimal" enterkeyhint="next">
+            </label>
+            <label class="field">Целевая высота, км
+              <input id="targetAltitude" type="number" min="200" max="36000" step="any" value="800" required inputmode="decimal" enterkeyhint="next">
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Аппарат и двигатель</legend>
+          <div class="fields">
+            <label class="field">Сухая масса, кг
+              <input id="dryMass" type="number" min="50" max="5000" step="any" value="450" required inputmode="decimal" enterkeyhint="next">
+            </label>
+            <label class="field">Рабочее тело, кг
+              <input id="propellant" type="number" min="0.1" max="1000" step="any" value="50" required inputmode="decimal" enterkeyhint="next">
+            </label>
+            <label class="field">Тяга, мН
+              <input id="thrust" type="number" min="10" max="5000" step="any" value="350" required inputmode="decimal" enterkeyhint="next">
+            </label>
+            <label class="field">Удельный импульс, с
+              <input id="isp" type="number" min="200" max="5000" step="any" value="1800" required inputmode="decimal" enterkeyhint="next">
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Программа полёта</legend>
+          <label class="field range-field" for="thrustAngle">
+            <span class="range-line">Направление тяги <output id="angleOutput" for="thrustAngle">0°</output></span>
+            <input id="thrustAngle" type="range" min="-45" max="45" step="1" value="0">
+            <small class="hint">0° — вдоль движения; «+» — от Земли; «−» — к Земле.</small>
+          </label>
+          <div class="fields">
+            <label class="field">Лимит времени, суток
+              <input id="durationDays" type="number" min="0.5" max="60" step="any" value="10" required inputmode="decimal" enterkeyhint="done">
+            </label>
+            <label class="field">Скорость просмотра
+              <select id="playbackSpeed">
+                <option value="1">1×</option><option value="2">2×</option>
+                <option value="4" selected>4×</option><option value="8">8×</option>
+              </select>
+            </label>
+          </div>
+          <label class="switch-row">
+            <input id="autoStop" type="checkbox" checked>
+            <span class="switch" aria-hidden="true"></span>
+            <span><strong>Автостоп у цели</strong><small class="hint">Выключить тягу, когда средняя высота достигнет цели.</small></span>
+          </label>
+        </fieldset>
+
+        <div id="formError" class="form-error" role="alert" hidden></div>
+        <div class="submit-bar"><button class="btn primary" id="startButton" type="submit">Рассчитать и показать полёт</button></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===== Экран 2: результат ===== -->
+  <section id="screenResult" aria-labelledby="resultTitle" hidden>
+    <div class="result-bar">
+      <button class="btn small" id="backButton" type="button">‹ Изменить параметры</button>
+      <div id="runStatus" class="pill" role="status" aria-live="polite">Подготовка</div>
+    </div>
+    <h1 id="resultTitle" style="font-size:clamp(1.5rem,4.2vw,2.2rem);margin-bottom:16px">Полёт и результат</h1>
+
+    <div class="result-grid">
+      <div class="col">
+        <div class="stage">
+          <canvas id="orbitCanvas" role="img" aria-label="3D-схема: Земля, траектория аппарата и направление тяги. Можно вращать."></canvas>
+          <div class="scale-chip" id="scaleChip">Высоты ×1</div>
+          <div class="legend" aria-label="Легенда"><span><i></i>траектория</span><span><i class="t"></i>целевая орбита</span><span><i class="a"></i>тяга</span></div>
+        </div>
+        <div class="toolbar">
+          <button class="btn small" id="pauseButton" type="button">Пауза</button>
+          <button class="btn small" id="skipButton" type="button">Пропустить</button>
+          <button class="btn small" id="replayButton" type="button">Повторить</button>
+          <label class="sr-only" for="resultSpeed" style="position:absolute;left:-9999px">Скорость</label>
+          <select id="resultSpeed" aria-label="Скорость просмотра"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select>
+        </div>
+        <div class="toolbar">
+          <div class="segmented" role="group" aria-label="Ракурс камеры">
+            <button type="button" data-view="top" aria-pressed="false">Сверху</button>
+            <button type="button" data-view="angle" aria-pressed="true">Под углом</button>
+            <button type="button" data-view="side" aria-pressed="false">Сбоку</button>
+          </div>
+          <div class="segmented" role="group" aria-label="Масштаб камеры">
+            <button type="button" id="zoomOut" aria-label="Отдалить">−</button>
+            <button type="button" id="zoomIn" aria-label="Приблизить">+</button>
+          </div>
+          <div class="segmented" role="group" aria-label="Режим камеры">
+            <button type="button" id="autoRotate" aria-pressed="true">Вращение</button>
+            <button type="button" id="realScale" aria-pressed="false">Реальный масштаб</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="col">
+        <section class="metrics" aria-label="Текущие показатели">
+          <article class="metric"><span>Время полёта</span><strong id="timeMetric">0 ч 00 мин</strong><small id="progressMetric">0% сценария</small></article>
+          <article class="metric"><span>Высота</span><strong id="altitudeMetric">300 км</strong><small id="targetMetric">цель 800 км</small></article>
+          <article class="metric"><span>Скорость</span><strong id="speedMetric">7,73 км/с</strong><small>инерциальная</small></article>
+          <article class="metric"><span>Рабочее тело</span><strong id="fuelMetric">50 кг</strong><small id="consumedMetric">израсходовано 0 кг</small></article>
+        </section>
+
+        <section class="panel" aria-labelledby="verdictTitle">
+          <div class="verdict-head"><h2 id="verdictTitle">Итог миссии</h2><strong id="resultBadge" class="badge">Идёт полёт</strong></div>
+          <p id="resultSummary">Итог появится, когда анимация дойдёт до конца. Можно нажать «Пропустить».</p>
+          <div id="criteriaList" class="criteria"></div>
+          <details>
+            <summary>Как считается модель и успех?</summary>
+            <p>Движение интегрируется в плоскости под действием центральной гравитации и постоянной тяги. Массовый расход равен <code>F/(Isp·g₀)</code>. Успех: средняя высота в допуске, эксцентриситет ≤ 0,05, перицентр ≥ 120 км, рабочее тело не закончилось. Для наглядности высоты на 3D-схеме по умолчанию увеличены; кнопка «Реальный масштаб» показывает истинные пропорции.</p>
+          </details>
+        </section>
+
+        <section class="panel" aria-labelledby="chartTitle">
+          <div class="chart-head"><h2 id="chartTitle">График высоты</h2><p id="trendText">Рост орбиты по времени.</p></div>
+          <div class="chart-wrap"><canvas id="altitudeChart" role="img" aria-label="График высоты аппарата по времени"></canvas></div>
+        </section>
+
+        <button class="btn primary" id="backButton2" type="button">Изменить параметры</button>
+      </div>
+    </div>
+  </section>
+
+  <footer><p>Учебная модель: не предназначена для проектирования реальных миссий.</p><p>μ Земли = 3,986004418·10¹⁴ м³/с² · R = 6371 км</p></footer>
+</main>
+<script src="simulation.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
